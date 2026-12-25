@@ -178,6 +178,13 @@ table.bang{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:
 .dang-nhap input{width:100%;border:1px solid var(--vien);border-radius:14px;padding:11px 14px;font:inherit;font-size:17px;text-align:center;letter-spacing:.12em}
 .dang-nhap .nut{margin-top:12px;justify-content:center;width:100%;padding:11px}
 .dang-nhap .loi{color:#B3264E;font-weight:600;min-height:1.4em;margin-top:8px}
+.dong.khoa{cursor:pointer}
+.luoi-khoa{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.luoi-khoa .hinh{position:relative}.luoi-khoa .hinh svg,.dau-mon.khoa .hinh svg{filter:grayscale(.55);opacity:.6}
+.luoi-khoa .hinh img{position:absolute;right:8px;top:8px;width:30px;height:30px;background:#fff;border-radius:50%;padding:4px}
+.luoi-khoa .mon b{color:var(--phu);font-size:15.5px}
+@media(max-width:560px){.luoi-khoa{grid-template-columns:repeat(3,1fr);gap:8px}.luoi-khoa .mon{padding:6px 6px 9px;border-radius:16px;gap:6px}.luoi-khoa .mon b{font-size:13.5px;padding:0 2px;white-space:nowrap}.luoi-khoa .mon small{padding:0}.luoi-khoa .hinh img{width:22px;height:22px;right:4px;top:4px;padding:3px}}
+.nhom-lop{margin:14px 0 8px;font-weight:800;color:#5847D8}
 .thoat{border:0;background:none;color:var(--phu);text-decoration:underline;font-size:13px}
 </style>
 </head>
@@ -192,7 +199,7 @@ table.bang{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:
 </div></header>
 <main id="noiDung"></main>
 <div class="chan">Phiếu bài tập Online · Học sinh mở link phiếu, nhập họ tên và lớp rồi làm bài – kết quả tự về file báo cáo của cô.</div>
-<script src="du_lieu.js?v=1"></script>
+<script src="du_lieu.js?v=2"></script>
 <script>
 'use strict';
 const GOC = './';
@@ -219,24 +226,36 @@ function theGv() {
     <p class="ghi-gv">Bấm <b>Sao chép link</b> rồi gửi vào nhóm Zalo lớp. Học sinh mở link, nhập họ tên, lớp và làm bài; điểm tự về file báo cáo của cô.</p></section>`;
 }
 
+const CUA_CO = MON.filter(m => !m.khoa), KHOA = MON.filter(m => m.khoa);
+let lopChon = 0;
 // ---------- màn chọn môn ----------
 function veTrangChu() {
   $('#noiDung').innerHTML = theGv() + `
-    <h2 class="cap"><img class="ic" src="icon/sach.png" alt=""> Bộ phiếu của cô <span>${MON.length} bộ</span></h2>
-    <div class="luoi">${MON.map(m => `<a class="mon" href="#mon/${m.ma}"><div class="hinh">${hinh(m)}</div><b>${esc(m.ten)}</b>
-      <small><span class="nhan n-mo"><img class="ic" src="icon/bai.png" alt=""> ${m.nbai} bài học</span><span class="nhan n-mo"><img class="ic" src="icon/de.png" alt=""> ${m.nde} đề ôn luyện</span></small></a>`).join('')}</div>`;
+    <h2 class="cap"><img class="ic" src="icon/sach.png" alt=""> Bộ phiếu của cô <span>${CUA_CO.length} bộ</span></h2>
+    <div class="luoi">${CUA_CO.map(m => `<a class="mon" href="#mon/${m.ma}"><div class="hinh">${hinh(m)}</div><b>${esc(m.ten)}</b>
+      <small><span class="nhan n-mo"><img class="ic" src="icon/bai.png" alt=""> ${m.nbai} bài học</span><span class="nhan n-mo"><img class="ic" src="icon/de.png" alt=""> ${m.nde} đề ôn luyện</span></small></a>`).join('')}</div>
+    <h2 class="cap"><img class="ic" src="icon/khoa.png" alt=""> Các bộ khác <span>${KHOA.length} bộ · chưa mở</span></h2>
+    <div class="loc" id="locLop"></div><div id="luoiKhoa"></div>`;
+  const ve = () => {
+    $('#locLop').innerHTML = [0, 1, 2, 3, 4, 5].map(l => `<button class="chip${l === lopChon ? ' on' : ''}" data-l="${l}">${l ? 'Lớp ' + l : 'Tất cả'}</button>`).join('');
+    $('#luoiKhoa').innerHTML = [1, 2, 3, 4, 5].filter(l => !lopChon || l === lopChon).map(l => `<div class="nhom-lop">Lớp ${l}</div><div class="luoi luoi-khoa">${KHOA.filter(m => m.lop === l).map(m =>
+      `<a class="mon" href="#mon/${m.ma}"><div class="hinh">${hinh(m)}<img src="icon/khoa.png" alt="Chưa mở"></div><b>${esc(m.ten)}</b><small><span class="nhan n-khoa">${m.tong} phiếu</span></small></a>`).join('')}</div>`).join('');
+  };
+  $('#locLop').onclick = e => { const b = e.target.closest('button'); if (b) { lopChon = +b.dataset.l; ve(); } };
+  ve();
 }
 
 // ---------- màn môn ----------
 function nutMo(s) { return `<span class="nut-nhom"><a class="nut chinh" href="${GOC}${s}/" target="_blank" rel="noopener"><img class="ic" src="icon/mo_phieu.png" alt=""> Mở</a><button class="nut" data-chep="${s}" title="Sao chép link phiếu"><img class="ic" src="icon/chep.png" alt=""> Sao chép link</button></span>`; }
-let tuKhoa = '';
+let tuKhoa = '', monCu = '';
 function veMon(ma) {
   const m = MON.find(x => x.ma === ma);
   if (!m) { location.hash = ''; return; }
+  if (ma !== monCu) { tuKhoa = ''; monCu = ma; }
   $('#noiDung').innerHTML = `
-    <a class="lui" href="#">← Bộ phiếu của cô</a>
-    <section class="dau-mon"><div class="hinh">${hinh(m)}</div>
-      <div><h1>${esc(m.ten)}</h1><p>${m.nbai} bài học + ${m.nde} đề ôn luyện. Bấm <b>Mở</b> để xem phiếu, <b>Sao chép link</b> để gửi học sinh.</p></div></section>
+    <a class="lui" href="#">← Tất cả bộ phiếu</a>
+    <section class="dau-mon${m.khoa ? ' khoa' : ''}"><div class="hinh">${hinh(m)}</div>
+      <div><h1>${esc(m.ten)}</h1><p>${m.nbai} ${m.ma.startsWith('ta') ? 'phiếu bài học' : 'bài học'} + ${m.nde} đề ôn luyện. ${m.khoa ? '<b>Bộ này chưa mở</b>, danh sách để cô xem trước.' : 'Bấm <b>Mở</b> để xem phiếu, <b>Sao chép link</b> để gửi học sinh.'}</p></div></section>
     <div class="thanh-cong-cu"><input class="tim-kiem" id="tk" placeholder="Tìm bài, đề…" value="${esc(tuKhoa)}"></div>
     <div class="ds" id="dsPhieu"></div>`;
   const ve = () => {
@@ -247,13 +266,14 @@ function veMon(ma) {
       if (it.k === 'on') { if (!k) html += `<div class="on"><img class="ic" src="icon/de.png" alt=""> ${esc(it.t)}</div>`; return; }
       const de = it.k === 'de'; if (!de) stt++;
       if (k && !khongDau(it.t).includes(k)) return;
+      if (m.khoa) { html += `<div class="dong khoa${de ? ' de' : ''}" data-khoa="1"><span class="so">${de ? 'Đ' : stt}</span><span class="ten"><b>${esc(it.t)}</b></span><span class="khoa-tag"><img class="ic" src="icon/khoa.png" alt=""> Chưa mở</span></div>`; return; }
       html += `<div class="dong mo${de ? ' de' : ''}"><span class="so">${de ? 'Đ' : stt}</span><span class="ten"><b>${esc(it.t)}</b><small>${de ? 'Đề ôn luyện' : 'Phiếu bài học'}</small></span>${nutMo(it.s)}</div>`;
     });
     $('#dsPhieu').innerHTML = html || '<p class="cho">Không có phiếu phù hợp.</p>';
   };
   $('#tk').oninput = e => { tuKhoa = e.target.value; ve(); };
   ve();
-  $('#noiDung').onclick = e => { const c = e.target.closest('[data-chep]'); if (c) chep(linkPhieu(c.dataset.chep)); };
+  $('#noiDung').onclick = e => { const c = e.target.closest('[data-chep]'); if (c) chep(linkPhieu(c.dataset.chep)); else if (e.target.closest('[data-khoa]')) bao('🔒 Bộ này chưa mở'); };
 }
 
 // ---------- màn kết quả (đọc file báo cáo qua cầu nối, cần mã quản lý) ----------
